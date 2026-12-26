@@ -313,20 +313,20 @@ export class Controls {
     this.onOpeningPlaybackChange?.();
   }
 
-  // 手势「6」：只播放祝福文字，结束后不接烟花秀
+  // 手势「6」：先重播圣诞树螺旋生成，再播放祝福文字，结束后不接烟花秀
   playBlessingOnly() {
     if (!this.blessingModal.classList.contains('hidden')) return;
     if (this.experience.photoFireworks.playing) this.experience.photoFireworks.stop();
     this.finale.cancel();
-    if (this.experience.mode !== 'TREE') {
-      this.experience.setMode('TREE');
-      this.syncModeUI();
-    }
-    this._showToast('6 · 播放祝福（不放烟花秀）');
-    this.playIntroPoetry({ skipShow: true });
+    this._skipShowNext = true;
+    this.experience.replayIntro();
+    this.syncModeUI();
+    this._showToast('6 · 圣诞树生成后播放祝福');
   }
 
   async playIntroPoetry({ skipShow = false } = {}) {
+    skipShow = skipShow || Boolean(this._skipShowNext);
+    this._skipShowNext = false;
     if (
       !this.introPoetry || this.experience.mode !== 'TREE' || this.experience.photoFireworks.playing ||
       !this.blessingModal.classList.contains('hidden')
@@ -916,6 +916,7 @@ export class Controls {
   }
 
   startFireworks() {
+    this._skipShowNext = false;
     if (this.experience.photoFireworks.playing || !this.experience.startPhotoFireworks()) return;
     this.cancelIntroPoetry();
     if (this.experience.mobile || this.viewportW <= 820) this.setToolbarHidden(true);
