@@ -13,6 +13,11 @@ import {
 const GREETING_STORAGE_KEY = 'galaxy_tree_greeting';
 const BLESSING_STORAGE_KEY = 'galaxy_tree_blessing';
 const DEFAULT_GREETING = 'Merry Christmas';
+const SPEED_OPTIONS = [1, 0.75, 0.5, 0.35, 0.25];
+const normalizeSpeed = (value) => {
+  const n = Number(value);
+  return SPEED_OPTIONS.includes(n) ? n : 1;
+};
 
 const DEFAULT_BLESSING = {
   to: 'TO: 亲爱的你',
@@ -53,6 +58,9 @@ export class Controls {
     this.btnToolbarShow = document.getElementById('btn-toolbar-show');
     this.btnSound = document.getElementById('btn-sound');
     this.btnMusicNext = document.getElementById('btn-music-next');
+    this.btnMusicReplay = document.getElementById('btn-music-replay');
+    this.btnMyLink = document.getElementById('btn-my-link');
+    this.selectBlessingSpeed = document.getElementById('select-blessing-speed');
     this.toolbarHidden = false;
 
     this.photoInput = document.getElementById('photo-input');
@@ -165,6 +173,7 @@ export class Controls {
             lines,
             sender: typeof parsed.sender === 'string' ? parsed.sender : '',
             fireworkText: typeof parsed.fireworkText === 'string' ? parsed.fireworkText : '',
+            speed: normalizeSpeed(parsed.speed),
           };
         }
       }
@@ -194,6 +203,7 @@ export class Controls {
     this.inputBlessingBody.value = this.blessing.lines.join('\n');
     this.inputBlessingSender.value = this.blessing.sender || '';
     this.inputBlessingFirework.value = this.blessing.fireworkText || '';
+    if (this.selectBlessingSpeed) this.selectBlessingSpeed.value = String(normalizeSpeed(this.blessing.speed));
     this.blessingModal.classList.remove('hidden');
     this.inputBlessingBody.focus();
   }
@@ -303,7 +313,20 @@ export class Controls {
     this.onOpeningPlaybackChange?.();
   }
 
-  async playIntroPoetry() {
+  // 手势「6」：只播放祝福文字，结束后不接烟花秀
+  playBlessingOnly() {
+    if (!this.blessingModal.classList.contains('hidden')) return;
+    if (this.experience.photoFireworks.playing) this.experience.photoFireworks.stop();
+    this.finale.cancel();
+    if (this.experience.mode !== 'TREE') {
+      this.experience.setMode('TREE');
+      this.syncModeUI();
+    }
+    this._showToast('6 · 播放祝福（不放烟花秀）');
+    this.playIntroPoetry({ skipShow: true });
+  }
+
+  async playIntroPoetry({ skipShow = false } = {}) {
     if (
       !this.introPoetry || this.experience.mode !== 'TREE' || this.experience.photoFireworks.playing ||
       !this.blessingModal.classList.contains('hidden')
@@ -346,6 +369,7 @@ export class Controls {
     const cursor = document.createElement('span');
     cursor.className = 'typing-cursor';
 
+    const slow = 1 / normalizeSpeed(this.blessing.speed);
     let t = 80;
     let lastCharacterAt = t;
     const toChars = Array.from(this.blessing.to || '');
@@ -355,10 +379,10 @@ export class Controls {
           this.poetryToEl.textContent = toChars.slice(0, i + 1).join('');
           this.poetryToEl.appendChild(cursor);
         }, t);
-        t += 36;
+        t += 36 * slow;
       });
-      lastCharacterAt = t - 36;
-      t += 160;
+      lastCharacterAt = t - 36 * slow;
+      t += 160 * slow;
     }
 
     (this.blessing.lines || []).forEach((lineText) => {
@@ -368,7 +392,7 @@ export class Controls {
 
       const chars = Array.from(lineText);
       if (!chars.length) {
-        t += 90;
+        t += 90 * slow;
         return;
       }
       chars.forEach((_, ci) => {
@@ -376,10 +400,10 @@ export class Controls {
           lineDiv.textContent = chars.slice(0, ci + 1).join('');
           lineDiv.appendChild(cursor);
         }, t);
-        t += 38;
+        t += 38 * slow;
       });
-      lastCharacterAt = t - 38;
-      t += 120;
+      lastCharacterAt = t - 38 * slow;
+      t += 120 * slow;
     });
 
     // 最后一个字出现后淡出 3 秒，再检查是否有内容可播放。
@@ -389,7 +413,7 @@ export class Controls {
       this.introPoetry.classList.remove('is-visible');
       schedule(async () => {
         this._clearIntroPoetry();
-        if (!this._hasCustomBlessing()) {
+        if (!skipShow && !this._hasCustomBlessing()) {
           const finaleRunId = this.poetryRunId;
           await this.storedPhotosReady;
           if (finaleRunId !== this.poetryRunId) return;
@@ -401,13 +425,13 @@ export class Controls {
         this._finaleFireworksActive = true;
         this._syncFireworksAudioDuck();
         this.finale.play(this.blessing, () => {
-          if (this.experience.mode === 'TREE') this.experience.startPhotoFireworks();
+          if (!skipShow && this.experience.mode === 'TREE') this.experience.startPhotoFireworks();
           this._finaleFireworksActive = false;
           this._syncFireworksAudioDuck();
           this._setOpeningPlaying(false);
         });
       }, 3000);
-    }, lastCharacterAt);
+    }, lastCharacterAt + Math.round((slow - 1) * 1500));
   }
 
   _initGreeting() {
@@ -816,6 +840,57 @@ export class Controls {
     if (track?.name) this._showToast(`正在播放：${track.name}`);
   }
 
+  async _replayTrack() {
+    const track = await this.sound?.replayTrack?.();
+    this._showToast(`从头播放：${track?.name || '圣诞音乐'}`);
+  }
+
+  // 导出「专属圣诞树」文件：放进自己仓库的 public/trees/ 后，?me=名字 永久打开同一份照片和祝福
+  async _exportMyTree() {
+    const input = window.prompt('给你的专属链接起个名字（只用英文字母、数字或 - ，例如 pipi）', 'pipi');
+    if (input === null) return;
+    const name = input.trim().toLowerCase();
+    if (!/^[a-z0-9-]{1,40}$/.test(name)) {
+      this._setPhotoModalStatus('名字只能用英文字母、数字或 - ，请重试。');
+      return;
+    }
+    const items = this.experience.photoWall.items.filter((photo) => photo.dataUrl);
+    this._setPhotoModalStatus('正在打包照片和祝福…');
+    const photos = [];
+    for (const [index, item] of items.entries()) {
+      try {
+        const blob = await (await fetch(item.dataUrl)).blob();
+        const { dataUrl } = await normalizeImageFile(blob, { maxSide: 1200, quality: 0.82, maxBytes: 450 * 1024 });
+        photos.push({ id: `${name}-${index + 1}`, url: dataUrl });
+      } catch (err) {
+        console.warn('Export photo skipped:', err);
+      }
+    }
+    const tree = {
+      version: 1,
+      greeting: this.savedGreeting,
+      blessing: { ...this.blessing, speed: normalizeSpeed(this.blessing.speed) },
+      themeId: this.experience.themeId,
+      photos,
+    };
+    const blob = new Blob([JSON.stringify(tree)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const link = new URL(location.href);
+    link.search = '';
+    link.hash = '';
+    link.searchParams.set('me', name);
+    this._setPhotoModalStatus(
+      `已下载 ${name}.json（${photos.length} 张照片）。把它放进仓库的 public/trees/ 文件夹并推送，专属链接就是：${link.href}`
+    );
+    try { await navigator.clipboard?.writeText(link.href); } catch {}
+  }
+
   _toggleFullscreen() {
     if (getFullscreenElement()) {
       exitFullscreen();
@@ -900,6 +975,7 @@ export class Controls {
       this.inputBlessingBody.value = DEFAULT_BLESSING.lines.join('\n');
       this.inputBlessingSender.value = '';
       this.inputBlessingFirework.value = '';
+      if (this.selectBlessingSpeed) this.selectBlessingSpeed.value = '1';
     });
     this.btnBlessingSave?.addEventListener('click', () => {
       const to = this.inputBlessingTo.value.trim();
@@ -911,6 +987,7 @@ export class Controls {
         ...(to || lines.length ? { to, lines } : DEFAULT_BLESSING),
         sender: this.inputBlessingSender.value.trim(),
         fireworkText: this.inputBlessingFirework.value.trim(),
+        speed: normalizeSpeed(this.selectBlessingSpeed?.value),
       };
       localStorage.setItem(BLESSING_STORAGE_KEY, JSON.stringify(this.blessing));
       this.closeBlessingModal();
@@ -990,6 +1067,8 @@ export class Controls {
     this.btnToolbarShow?.addEventListener('click', () => this.setToolbarHidden(false));
     this.btnSound?.addEventListener('click', () => this.sound?.toggle());
     this.btnMusicNext?.addEventListener('click', () => this._switchTrack());
+    this.btnMusicReplay?.addEventListener('click', () => this._replayTrack());
+    this.btnMyLink?.addEventListener('click', () => this._exportMyTree());
 
     this.greetingEl.addEventListener('click', () => this._beginEditGreeting());
     this.greetingEl.addEventListener('blur', () => this._finishEditGreeting(true));
@@ -1066,6 +1145,8 @@ export class Controls {
         this.sound?.toggle();
       } else if (k === 'n') {
         this._switchTrack();
+      } else if (k === 'p') {
+        this._replayTrack();
       }
     });
   }

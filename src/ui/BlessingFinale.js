@@ -204,8 +204,8 @@ function drawBurst(ctx, burst, time, width, height, radius = burstRadius(burst, 
   }
 }
 
-function drawBlessing(ctx, labels, width, age, alpha, reduced, theme, sprite) {
-  const release = reduced ? 0 : unit((age - TEXT_SECONDS + 1.05) / 1.05);
+function drawBlessing(ctx, labels, width, age, alpha, reduced, theme, sprite, textSeconds = TEXT_SECONDS) {
+  const release = reduced ? 0 : unit((age - textSeconds + 1.05) / 1.05);
   const flash = reduced ? 0 : Math.exp(-age * 5);
   const expansion = 1 - 0.16 * flash;
   const centerY = (labels[0].y - labels[0].height / 2
@@ -260,6 +260,8 @@ export class BlessingFinale {
       complete();
       return;
     }
+    const speed = Math.max(0.2, Math.min(1, Number(blessing.speed) || 1));
+    const textSeconds = TEXT_SECONDS / speed;
     const sender = clean(blessing.sender, 16);
     const message = clean(blessing.fireworkText, 24) || '圣诞快乐';
     this.canvas.setAttribute('aria-label', [sender, message].filter(Boolean).join(' · '));
@@ -293,7 +295,7 @@ export class BlessingFinale {
     const render = (now) => {
       if (previous !== undefined) elapsed += Math.min(0.12, (now - previous) / 1000);
       previous = now;
-      if (elapsed >= textStart + TEXT_SECONDS) {
+      if (elapsed >= textStart + textSeconds) {
         this.cancel();
         complete();
         return;
@@ -337,8 +339,8 @@ export class BlessingFinale {
           this.onSound('chime');
         }
         const ignition = reduced ? 1 : 0.48 + 0.52 * unit(age / 0.22);
-        const alpha = ignition * unit((TEXT_SECONDS - age) / 1.05);
-        drawBlessing(ctx, labels, width, age, alpha, reduced, theme, letterSpark);
+        const alpha = ignition * unit((textSeconds - age) / 1.05);
+        drawBlessing(ctx, labels, width, age, alpha, reduced, theme, letterSpark, textSeconds);
       }
       this.frame = requestAnimationFrame(render);
     };

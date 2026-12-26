@@ -4,6 +4,8 @@ import { mediaPipeAssetLoader } from './MediaPipeAssetLoader.js';
 const FIREWORKS_GESTURES = [3, 2, 1];
 const FIREWORKS_POSE_HOLD_MS = 140;
 const FIREWORKS_STEP_WINDOW_MS = 2200;
+const SIX_HOLD_MS = 450;
+const SIX_COOLDOWN_MS = 4000;
 
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -23,6 +25,9 @@ export class HandController {
     this.onGestureLabel = options.onGestureLabel || (() => {});
     this.onModeCommand = options.onModeCommand || (() => {});
     this.onFireworksGesture = options.onFireworksGesture || (() => {});
+    this.onBlessingGesture = options.onBlessingGesture || (() => {});
+    this.sixSince = 0;
+    this.lastSixTs = -Infinity;
     this.onPinchSpark = options.onPinchSpark || (() => {});
     this.onPinchGrab = options.onPinchGrab || (() => {});
     this.onPinchRelease = options.onPinchRelease || (() => {});
@@ -326,6 +331,10 @@ export class HandController {
     }
     const openScore = sumDist / (4 * palmSize);
     const pinchRatio = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+    // 「6」手势：只伸出拇指和小指，食指/中指/无名指收起
+    const thumbOut = Math.hypot(lm[4].x - lm[5].x, lm[4].y - lm[5].y) > palmSize * 0.62
+      && Math.hypot(lm[4].x - wrist.x, lm[4].y - wrist.y) > Math.hypot(lm[3].x - wrist.x, lm[3].y - wrist.y);
+    const isSix = extendedFingers === 8 && thumbOut;
     const fingerCount = extendedFingers === 7 ? 3 : extendedFingers === 3 ? 2 : extendedFingers === 1 ? 1 : 0;
     const fireworksLabel = this._trackFireworksGesture(pinchRatio >= 0.36 && !this.isPinching ? fingerCount : 0, now);
 
@@ -361,6 +370,7 @@ export class HandController {
     );
 
     let label = '移手旋转 · 远近缩放';
+    if (!isSix) this.sixSince = 0;
 
     if (pinchRatio < 0.36) {
       this.pinchReleaseSince = 0;
@@ -395,6 +405,16 @@ export class HandController {
 
       if (this.isPinching) {
         this.pendingMode = null;
+      } else if (isSix) {
+        this.pendingMode = null;
+        if (!this.sixSince) this.sixSince = now;
+        if (now - this.sixSince >= SIX_HOLD_MS && now - this.lastSixTs >= SIX_COOLDOWN_MS) {
+          this.lastSixTs = now;
+          this.onBlessingGesture();
+          label = '6 · 播放祝福';
+        } else {
+          label = now - this.lastSixTs < SIX_COOLDOWN_MS ? '6 · 祝福播放中' : '稳住 6 · 准备祝福';
+        }
       } else if (fireworksLabel || fingerCount === 3) {
         label = fireworksLabel || '稳住三指 · 准备烟花';
         this.pendingMode = null;

@@ -929,6 +929,24 @@ export class SoundEngine {
     return this.currentTrack;
   }
 
+  // 从头重播当前曲目
+  async replayTrack() {
+    this.noteStep = 0;
+    this.enabled = true;
+    this.readyToPlay = true;
+    this.stopMusicPlayback({ resetTime: true });
+    await this.unlock({ fromGesture: true });
+    if (this.enabled && !this.musicTimer && !this._trackAudioPlaying) {
+      if (this._shouldUseAudioTrack(this.currentTrack)) {
+        await this._startAudioTrack(this.currentTrack);
+      } else if (this.ctx?.state === 'running') {
+        this._startSynthPlayback(this.currentTrack);
+      }
+    }
+    this._emitChange();
+    return this.currentTrack;
+  }
+
   async toggle() {
     if (this.isPlaying) {
       this.enabled = false;

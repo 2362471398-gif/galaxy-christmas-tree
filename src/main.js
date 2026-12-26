@@ -11,7 +11,9 @@ const canvas = document.getElementById('scene');
 const errorOverlay = document.getElementById('webgl-error');
 const errorTitle = document.getElementById('webgl-error-title');
 const errorText = document.getElementById('webgl-error-text');
-const sharedId = new URL(location.href).searchParams.get('s');
+const pageParams = new URL(location.href).searchParams;
+const myTreeName = pageParams.get('me');
+const sharedId = myTreeName !== null ? '' : pageParams.get('s');
 let sharedTree;
 
 function showFatalError(msg) {
@@ -48,6 +50,29 @@ function showFatalError(msg) {
   fallback.append(makeTree);
 }
 
+// 专属链接：?me=名字 读取仓库 public/trees/名字.json，照片与祝福随仓库永久保存
+async function readMyTree(name) {
+  if (!/^[a-z0-9-]{1,40}$/i.test(name)) throw new Error('专属链接名字无效');
+  const response = await fetch(`./trees/${name.toLowerCase()}.json`, { cache: 'no-cache' });
+  if (!response.ok) throw new Error('没有找到这棵专属圣诞树，请确认 trees 文件夹里有 ' + name + '.json');
+  const tree = await response.json();
+  const base = new URL('./trees/', location.href);
+  return {
+    greeting: tree.greeting || 'Merry Christmas',
+    blessing: {
+      to: tree.blessing?.to || '',
+      lines: Array.isArray(tree.blessing?.lines) ? tree.blessing.lines : [],
+      sender: tree.blessing?.sender || '',
+      fireworkText: tree.blessing?.fireworkText || '',
+      speed: Number(tree.blessing?.speed) || 1,
+    },
+    themeId: tree.themeId,
+    photos: (tree.photos || [])
+      .map((photo, i) => ({ id: photo.id || `me-${i + 1}`, url: new URL(photo.url, base).href }))
+      .filter((photo) => photo.url),
+  };
+}
+
 async function start() {
   const sound = new SoundEngine({ deferStart: true });
   const tryUnlockAudio = (e) => {
@@ -70,7 +95,13 @@ async function start() {
   }
   document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden));
 
-  if (sharedId !== null) {
+  if (myTreeName !== null) {
+    errorTitle.textContent = '正在打开专属圣诞树';
+    errorText.textContent = '正在读取照片和祝福…';
+    errorOverlay.classList.remove('hidden');
+    sharedTree = await readMyTree(myTreeName);
+    errorOverlay.classList.add('hidden');
+  } else if (sharedId !== null) {
     errorTitle.textContent = '正在打开圣诞树分享';
     errorText.textContent = '正在读取照片和祝福…';
     errorOverlay.classList.remove('hidden');
@@ -126,6 +157,7 @@ async function start() {
     onStateChange: (st) => controls?.handleCamState(st),
     onGestureLabel: (text, active) => controls?.handleGestureLabel(text, active),
     onFireworksGesture: () => controls?.startFireworks(),
+    onBlessingGesture: () => controls?.playBlessingOnly(),
     onModeCommand: (mode) => {
       if (experience.photoFireworks.playing) return;
       if (mode === 'SCATTER' && experience.mode === 'FOCUS') return;

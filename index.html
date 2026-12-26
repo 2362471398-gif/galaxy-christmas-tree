@@ -64,6 +64,7 @@
     <button id="btn-reset" class="tool-btn" title="重置视角 (R)" aria-label="重置相机视角">重置</button>
     <button id="btn-toolbar-landscape" class="tool-btn" type="button" hidden>横屏</button>
     <button id="btn-full" class="tool-btn" type="button" title="切换全屏 (F)" aria-label="切换全屏">全屏</button>
+    <button id="btn-music-replay" class="tool-btn" type="button" title="从头重播音乐 (P)" aria-label="从头重播音乐">重播</button>
     <button id="btn-music-next" class="tool-btn" type="button" title="切换内置圣诞曲目 (N)" aria-label="切换下一首圣诞曲目">切歌</button>
     <button id="btn-toolbar-hide" class="tool-btn" title="隐藏控制栏 (H)" aria-label="收起设置">收起</button>
     <div id="status" class="status">正在点亮星河…</div>
@@ -120,6 +121,7 @@
       <span>🖐 星云</span>
       <span>🤏 抓照/星光</span>
       <span>👋 旋转/远近缩放</span>
+      <span>🤙 比 6 · 只放祝福</span>
       <span class="gesture-fireworks">
         3 → 2 → 1 · 烟花秀<br>
         <svg width="90" height="24" viewBox="0 0 90 24" role="img" aria-label="用同一只手伸出食指、中指和无名指，再依次收起无名指、中指">
@@ -161,6 +163,7 @@
         <button id="btn-photo-clear" class="tool-btn">清空</button>
         <button id="btn-tree-share" class="tool-btn">分享圣诞树</button>
         <button id="btn-tree-share-manage" class="tool-btn">管理分享</button>
+        <button id="btn-my-link" class="tool-btn" title="导出专属链接文件，放进自己的仓库后链接永久不变">专属链接</button>
         <button id="btn-support-qr" class="tool-btn">赞赏二维码</button>
       </div>
       <p id="photo-modal-status" class="photo-modal-tip hidden" role="status"></p>
@@ -204,6 +207,16 @@
           <input id="input-blessing-firework" class="blessing-input" type="text" maxlength="24" placeholder="圣诞快乐" />
         </label>
       </div>
+      <label class="blessing-field">
+        <span>文字速度</span>
+        <select id="select-blessing-speed" class="blessing-input">
+          <option value="1">正常 1×</option>
+          <option value="0.75">稍慢 0.75×</option>
+          <option value="0.5">慢 0.5×</option>
+          <option value="0.35">很慢 0.35×</option>
+          <option value="0.25">超慢 0.25×</option>
+        </select>
+      </label>
       <div class="photo-modal-actions">
         <button id="btn-blessing-save" class="tool-btn active">保存并预览</button>
         <button id="btn-blessing-reset" class="tool-btn">恢复默认</button>
@@ -212,7 +225,7 @@
     </div>
   </div>
 
-  <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光/照片 · G 抓照片 · Space 暂停 · X 星云</div>
+  <div id="hint" class="hint">拖拽旋转 · 滚轮缩放 · 点击撒星光/照片 · G 抓照片 · Space 暂停 · X 星云 · P 重播音乐</div>
   <div class="brand-mark" aria-hidden="true">✧ Galaxy Christmas Tree ✧</div>
 
   <canvas id="blessing-finale" class="blessing-finale" role="img" hidden></canvas>
