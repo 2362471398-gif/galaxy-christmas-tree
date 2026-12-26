@@ -3,6 +3,7 @@ import { normalizeImageFile } from '../storage/PhotoStore.js';
 import { MAX_SHARE_PHOTOS, treeShareUrl } from '../storage/TreeShare.js';
 import { TreeShareDialog } from './TreeShareDialog.js';
 import { BlessingFinale } from './BlessingFinale.js';
+import { encryptTree, randomTreeId } from '../storage/MyTree.js';
 import {
   getFullscreenElement,
   isFullscreenSupported,
@@ -847,48 +848,47 @@ export class Controls {
 
   // 导出「专属圣诞树」文件：放进自己仓库的 public/trees/ 后，?me=名字 永久打开同一份照片和祝福
   async _exportMyTree() {
-    const input = window.prompt('给你的专属链接起个名字（只用英文字母、数字或 - ，例如 pipi）', 'pipi');
-    if (input === null) return;
-    const name = input.trim().toLowerCase();
-    if (!/^[a-z0-9-]{1,40}$/.test(name)) {
-      this._setPhotoModalStatus('名字只能用英文字母、数字或 - ，请重试。');
-      return;
-    }
     const items = this.experience.photoWall.items.filter((photo) => photo.dataUrl);
-    this._setPhotoModalStatus('正在打包照片和祝福…');
-    const photos = [];
-    for (const [index, item] of items.entries()) {
-      try {
-        const blob = await (await fetch(item.dataUrl)).blob();
-        const { dataUrl } = await normalizeImageFile(blob, { maxSide: 1200, quality: 0.82, maxBytes: 450 * 1024 });
-        photos.push({ id: `${name}-${index + 1}`, url: dataUrl });
-      } catch (err) {
-        console.warn('Export photo skipped:', err);
+    this._setPhotoModalStatus('正在打包并加密照片和祝福…');
+    try {
+      const name = randomTreeId();
+      const photos = [];
+      for (const [index, item] of items.entries()) {
+        try {
+          const blob = await (await fetch(item.dataUrl)).blob();
+          const { dataUrl } = await normalizeImageFile(blob, { maxSide: 1200, quality: 0.82, maxBytes: 450 * 1024 });
+          photos.push({ id: `${name}-${index + 1}`, url: dataUrl });
+        } catch (err) {
+          console.warn('Export photo skipped:', err);
+        }
       }
+      const { file, key } = await encryptTree({
+        version: 1,
+        greeting: this.savedGreeting,
+        blessing: { ...this.blessing, speed: normalizeSpeed(this.blessing.speed) },
+        themeId: this.experience.themeId,
+        photos,
+      });
+      const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const link = new URL(location.href);
+      link.search = '';
+      link.hash = '';
+      link.searchParams.set('me', name);
+      link.hash = 'k=' + key;
+      this._setPhotoModalStatus(
+        `已下载加密文件 ${name}.json（${photos.length} 张照片）。放进仓库 public/trees/ 推送后，私密链接是：${link.href} （请保存好，丢了无法找回）`
+      );
+      try { await navigator.clipboard?.writeText(link.href); } catch {}
+    } catch (err) {
+      this._setPhotoModalStatus(err?.message || '生成私密链接失败');
     }
-    const tree = {
-      version: 1,
-      greeting: this.savedGreeting,
-      blessing: { ...this.blessing, speed: normalizeSpeed(this.blessing.speed) },
-      themeId: this.experience.themeId,
-      photos,
-    };
-    const blob = new Blob([JSON.stringify(tree)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${name}.json`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    const link = new URL(location.href);
-    link.search = '';
-    link.hash = '';
-    link.searchParams.set('me', name);
-    this._setPhotoModalStatus(
-      `已下载 ${name}.json（${photos.length} 张照片）。把它放进仓库的 public/trees/ 文件夹并推送，专属链接就是：${link.href}`
-    );
-    try { await navigator.clipboard?.writeText(link.href); } catch {}
   }
 
   _toggleFullscreen() {

@@ -4,8 +4,6 @@ import {
 import { renderTreeSharePoster } from './TreeSharePoster.js';
 
 const SHARER_NAME_KEY = 'galaxy_tree_sharer_name';
-const SUPPORT_QR_URL = './images/support-alipay.jpg';
-const UPLOAD_QR_DURATION_MS = 6000;
 const UPLOAD_NOTICE_DURATION_MS = 6000;
 
 function element(tag, text, className) {
@@ -13,43 +11,6 @@ function element(tag, text, className) {
   if (text) node.textContent = text;
   if (className) node.className = className;
   return node;
-}
-
-function createSupportNoticeSection() {
-  const supportSection = element('section', '', 'tree-share-notice');
-  const usage = element('p');
-  usage.append(
-    '该网站使用者已超 ',
-    element('strong', '3000 人以上', 'tree-share-notice-accent'),
-    '。如果这份作品给您带来了温暖，制作不易，你的支持是我最大的动力！',
-  );
-
-  const support = element('p', '如果这个作品给你或重要的人带去了冬日里的浪漫与快乐，欢迎稍微支持一下我的作品，感谢使用！');
-
-  const tip = element('p');
-  tip.append(
-    '您可截图用支付宝扫下面的码支付 ',
-    element('strong', '任意你想支付的金额（1、2、5、10 等）', 'tree-share-notice-accent'),
-    '。感谢您的支持。',
-  );
-
-  const retention = element('p', '分享二维码在三天及以上可能会被清除，如被清除你可再次重新上传照片。');
-
-  const qr = element('img', '', 'tree-share-support-qr');
-  qr.src = SUPPORT_QR_URL;
-  qr.alt = '支付宝赞赏二维码';
-  qr.loading = 'eager';
-  qr.decoding = 'sync';
-
-  supportSection.append(
-    element('strong', '作者：资源告急', 'tree-share-notice-title'),
-    usage,
-    support,
-    tip,
-    retention,
-    qr,
-  );
-  return supportSection;
 }
 
 function createUploadNoticeCard() {
@@ -60,9 +21,7 @@ function createUploadNoticeCard() {
   const progress = element('span', '正在准备上传…', 'tree-share-uploading-progress');
   head.append(spinner, progress);
 
-  const supportSection = createSupportNoticeSection();
-
-  const openSourceSection = element('section', '', 'tree-share-notice hidden');
+  const openSourceSection = element('section', '', 'tree-share-notice');
   openSourceSection.append(
     element('strong', '开源说明与版权声明', 'tree-share-notice-title'),
     element('p', '欢迎大家体验和使用本开源项目！如果喜欢这个项目，欢迎点一个 Star ⭐ 支持一下！'),
@@ -82,7 +41,7 @@ function createUploadNoticeCard() {
   );
   openSourceSection.append(tutorial, copyright);
 
-  card.append(head, supportSection, openSourceSection);
+  card.append(head, openSourceSection);
 
   let timerId = 0;
   let disposed = false;
@@ -97,13 +56,8 @@ function createUploadNoticeCard() {
 
   timerId = setTimeout(() => {
     if (disposed) return;
-    supportSection.classList.add('hidden');
-    openSourceSection.classList.remove('hidden');
-    timerId = setTimeout(() => {
-      if (disposed) return;
-      finishShowcase();
-    }, UPLOAD_NOTICE_DURATION_MS);
-  }, UPLOAD_QR_DURATION_MS);
+    finishShowcase();
+  }, UPLOAD_NOTICE_DURATION_MS);
 
   const dispose = () => {
     disposed = true;
@@ -217,9 +171,6 @@ export class TreeShareDialog {
       this.open('管理分享');
       this.manage();
     });
-    document.getElementById('btn-support-qr')?.addEventListener('click', () => {
-      this.showSupportQr();
-    });
   }
 
   open(title) {
@@ -229,17 +180,8 @@ export class TreeShareDialog {
     if (!this.dialog.open) this.dialog.showModal();
   }
 
-  showSupportQr() {
-    this.open('赞赏二维码');
-    this.content.append(createSupportNoticeSection());
-  }
-
   selectPhotos() {
     this.open('分享圣诞树');
-    if (typeof Image === 'function') {
-      const qr = new Image();
-      qr.src = SUPPORT_QR_URL;
-    }
     const tree = this.getTree();
     const note = element('p', '当前主题、祝福语和选中的照片（可选）将一起生成分享海报。拿到链接或二维码的人都能查看。', 'photo-modal-tip');
     const sharerField = element('label', '', 'blessing-field');

@@ -6,6 +6,7 @@ import { setupMobileLandscape } from './ui/MobileLandscape.js';
 import { SoundEngine } from './audio/SoundEngine.js';
 import { PhotoStore } from './storage/PhotoStore.js';
 import { readTreeShare, treeShareUrl } from './storage/TreeShare.js';
+import { decryptTree, keyFromHash } from './storage/MyTree.js';
 
 const canvas = document.getElementById('scene');
 const errorOverlay = document.getElementById('webgl-error');
@@ -55,7 +56,7 @@ async function readMyTree(name) {
   if (!/^[a-z0-9-]{1,40}$/i.test(name)) throw new Error('专属链接名字无效');
   const response = await fetch(`./trees/${name.toLowerCase()}.json`, { cache: 'no-cache' });
   if (!response.ok) throw new Error('没有找到这棵专属圣诞树，请确认 trees 文件夹里有 ' + name + '.json');
-  const tree = await response.json();
+  const tree = await decryptTree(await response.json(), keyFromHash());
   const base = new URL('./trees/', location.href);
   return {
     greeting: tree.greeting || 'Merry Christmas',
